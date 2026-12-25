@@ -260,41 +260,19 @@ def create_fcs(
     )
     # initial offset is the minimum offset the data can start IF the
     # BEGINDATA & ENDDATA text values were allowed to be empty strings
-    # NOTE: end data value is the location of the last data byte (so minus 1)
     initial_begin_data_offset = text_start + len(text_string)
-    initial_end_data_offset = initial_begin_data_offset + data_size - 1
 
     # data start offset location must account for the string lengths
-    # of BOTH the BEGINDATA & ENDDATA text values.
-    # get initial BEGINDATA string length
-    begin_data_value_length = len(str(initial_begin_data_offset))
-    # get initial ENDDATA string length
-    end_data_value_length = len(str(initial_end_data_offset))
-
-    # now determine how close either of these are to adding a new digit
-    begin_data_diff = 10**begin_data_value_length - initial_begin_data_offset
-    end_data_diff = 10**end_data_value_length - initial_end_data_offset
-
-    # since neither our initial offsets include the value lengths,
-    # if a diff value <= the sum of the value lengths AND not zero,
-    # then the BEGINDATA offset needs to be incremented by 1.
-    # If both diff values are <= sum of value lengths, then the
-    # BEGINDATA offset needs to be incremented by 2.
-    #
-    # Note if a diff value is 0 then the offset just ticked over
-    # to a new digit length (e.g. 1000) and is in no danger of
-    # increasing another digit
-    total_data_values_length = begin_data_value_length + end_data_value_length
-    begin_data_offset_correction = 0
-    if begin_data_diff <= total_data_values_length and begin_data_diff != 0:
-        begin_data_offset_correction += 1
-    if end_data_diff <= total_data_values_length and end_data_diff != 0:
-        begin_data_offset_correction += 1
-
-    final_begin_data_offset = initial_begin_data_offset + \
-        begin_data_value_length + \
-        end_data_value_length + \
-        begin_data_offset_correction
+    # of BOTH the BEGINDATA & ENDDATA text values. A longer BEGINDATA value
+    # also moves ENDDATA, so repeat until the offset stops changing.
+    final_begin_data_offset = initial_begin_data_offset
+    while True:
+        offset = initial_begin_data_offset + \
+            len(str(final_begin_data_offset)) + \
+            len(str(final_begin_data_offset + data_size - 1))
+        if offset == final_begin_data_offset:
+            break
+        final_begin_data_offset = offset
 
     text['BEGINDATA'] = str(final_begin_data_offset)
     text['ENDDATA'] = str(final_begin_data_offset + data_size - 1)
