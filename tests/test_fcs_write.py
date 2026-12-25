@@ -1,3 +1,4 @@
+import io
 import unittest
 import os
 import numpy as np
@@ -403,3 +404,17 @@ class CreateFCSTestCase(unittest.TestCase):
         self.assertEqual(exported_flow_data.pnn_labels, self.flow_data.pnn_labels)
         self.assertEqual(exported_flow_data.pns_labels, self.flow_data.pns_labels)
         self.assertEqual(exported_flow_data.text["p9g"], "2")
+
+
+class CreateFCSTextOffsetTestCase(unittest.TestCase):
+    def test_data_offset_near_a_new_digit(self):
+        # 2250 values give 9000 data bytes: some text lengths put ENDDATA on
+        # the far side of 10000 only after BEGINDATA gains a digit
+        for length in range(1, 800):
+            fh = io.BytesIO()
+            create_fcs(fh, [1.0] * 2250, ['a'], metadata_dict={'x': 'a' * length})
+            data = fh.getvalue()
+            self.assertEqual(data[-9000:], np.array([1.0] * 2250, dtype='<f4').tobytes())
+            begin = int(data[26:34])
+            self.assertEqual(int(data[34:42]), begin + 8999)
+            self.assertEqual(len(data), begin + 9000)
