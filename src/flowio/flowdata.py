@@ -741,8 +741,9 @@ class FlowData(object):
         specify a custom `metadata` dictionary (including an empty dictionary for
         the bare minimum metadata). Note: Any critical keywords related to the
         interpretation of the event data are defined and set internally,
-        overriding those in the provided `metadata` dictionary. These keywords
-        include: PnB, PnE, and PnG.
+        overriding those in the provided `metadata` dictionary. By default,
+        float exports also retain the source PnG and TIMESTEP values so
+        readers interpret the stored events the same way.
 
         :param filename: name of exported FCS file
         :param metadata: an optional dictionary for adding metadata keywords/values
@@ -769,10 +770,13 @@ class FlowData(object):
             if 'cyt' in self.text:
                 metadata['cyt'] = self.text['cyt']
 
-            # TODO: we need to verify if other PnX sets
-            #  need to be included (esp. PnG) since this
-            #  method will write out the unprocessed events,
-            #  these values may need to be preserved.
+            if self.data_type == 'F':
+                if 'timestep' in self.text:
+                    metadata['timestep'] = self.text['timestep']
+                for chan_num in self.channels:
+                    gain_key = 'p%dg' % chan_num
+                    if gain_key in self.text:
+                        metadata[gain_key] = self.text[gain_key]
 
             # copy PnR values from file
             for i, value in enumerate(self.pnr_values):
