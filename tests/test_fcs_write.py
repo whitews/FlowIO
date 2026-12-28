@@ -1,5 +1,7 @@
 import unittest
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import numpy as np
 import warnings
 from flowio import FlowData, create_fcs
@@ -403,3 +405,28 @@ class CreateFCSTestCase(unittest.TestCase):
         self.assertEqual(exported_flow_data.pnn_labels, self.flow_data.pnn_labels)
         self.assertEqual(exported_flow_data.pns_labels, self.flow_data.pns_labels)
         self.assertEqual(exported_flow_data.text["p9g"], "2")
+
+    def test_float_export_preserves_gain_and_timestep(self):
+        with TemporaryDirectory() as directory:
+            source_path = Path(directory) / 'source.fcs'
+            output_path = Path(directory) / 'output.fcs'
+            with source_path.open('wb') as fh:
+                create_fcs(
+                    fh,
+                    [12.0, 8.0, 5.0, 20.0, 16.0, 7.0],
+                    ['Signal', 'Time', 'Reference'],
+                    metadata_dict={'p1g': '4', 'timestep': '0.25'},
+                )
+
+            source = FlowData(str(source_path))
+            source.write_fcs(output_path)
+            exported = FlowData(str(output_path))
+
+            np.testing.assert_array_equal(
+                exported.as_array(preprocess=False),
+                [[12.0, 8.0, 5.0], [20.0, 16.0, 7.0]],
+            )
+            np.testing.assert_array_equal(
+                exported.as_array(),
+                [[3.0, 2.0, 5.0], [5.0, 4.0, 7.0]],
+            )
